@@ -14,7 +14,7 @@ header,main,footer{max-width:1000px;margin:auto;padding:0 16px}
 header{padding-top:28px}
 h1{margin:0;font-size:clamp(2.2rem,8vw,3.8rem);line-height:1;font-weight:900;letter-spacing:-.035em}
 .scan{margin:12px 0 20px;font-size:1.05rem}
-.scan b{background:var(--tag);color:#17211c;padding:2px 7px;border-radius:3px}
+.scan b{display:inline-block;background:var(--tag);color:#17211c;padding:2px 7px;border-radius:3px}
 form{position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--line)}
 .filtry{max-width:1000px;margin:auto;padding:10px 16px;display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
 label{font-size:.8rem;color:var(--muted);min-width:0}
@@ -74,7 +74,9 @@ footer{color:var(--muted);font-size:.85rem;padding-block:20px 40px}
 <script src="data.js"></script>
 <script>
 const $ = id => document.getElementById(id), f = $('f').elements, KUS = 100;
-const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/usb[ -]?c(?![a-z])/g, 'usb-c');
+// Bez předložek a koncových samohlásek, ať „nabíječka do auta“ najde i „autonabíječky“.
+const naSlova = s => norm(s).split(/\s+/).filter(w => w && !/^(do|na|pro|k|s|v|z)$/.test(w)).map(w => w.replace(/(?<=.{3})[aeiouy]+$/, ''));
 const cz = new Intl.Collator('cs');
 let vyber = [], ukazano = 0;
 
@@ -138,7 +140,7 @@ function dalsi() {
   $('dalsi').hidden = ukazano >= vyber.length;
 }
 function filtruj() {
-  const slova = norm(f.q.value).split(/\s+/).filter(Boolean), max = +f.max.value || Infinity;
+  const slova = naSlova(f.q.value), max = +f.max.value || Infinity;
   const kat = f.kat.value ? JSON.parse(f.kat.value) : [];
   vyber = ZBOZI.filter(p => p.c <= max && sklady[f.sklad.value](p) && kat.every((k, i) => p.k[i] === k)
     && (!f.stav.value || p.bazar === (f.stav.value === 'bazar')) && slova.every(s => p.hledat.includes(s)))
