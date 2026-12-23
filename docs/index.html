@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Za pár kaček: věci z Datartu do 200 Kč</title>
+<meta name="description" content="Všechno, co jde v Datartu koupit do 200 Kč. Seřazené od nejlevnějšího.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦆</text></svg>">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1ee,#141816);--card:light-dark(#fff,#1f2522);--ink:light-dark(#17211c,#e8eeea);--muted:light-dark(#56635c,#9daba3);--line:light-dark(#d3dad5,#36403a);--tag:#ffd52e;--ok:light-dark(#11703c,#6fd49b)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+header,main,footer{max-width:1000px;margin:auto;padding:0 16px}
+header{padding-top:28px}
+h1{margin:0;font-size:clamp(2.2rem,8vw,3.8rem);line-height:1;font-weight:900;letter-spacing:-.035em}
+.scan{margin:12px 0 20px;font-size:1.05rem}
+.scan b{background:var(--tag);color:#17211c;padding:2px 7px;border-radius:3px}
+form{position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--line)}
+.filtry{max-width:1000px;margin:auto;padding:10px 16px;display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+label{font-size:.8rem;color:var(--muted);min-width:0}
+input,select,button{font:inherit;font-size:1rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px 10px;width:100%;display:block;margin-top:2px}
+:focus-visible{outline:3px solid light-dark(#1c6fd1,#7db7ff);outline-offset:1px}
+#pocet{margin:14px 0 8px;color:var(--muted)}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:72px 1fr auto;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;position:relative}
+li img{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:4px}
+li>div{min-width:0}
+li a{color:inherit;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+li a::after{content:"";position:absolute;inset:0}
+li:hover a{text-decoration:underline}
+li small{display:block;color:var(--muted);font-size:.85rem;margin-top:3px}
+.ok{color:var(--ok);font-weight:600}
+.cena{text-align:right;white-space:nowrap}
+.cena b{display:inline-block;background:var(--tag);color:#17211c;font-size:1.45rem;font-weight:900;padding:3px 10px;border-radius:4px;font-variant-numeric:tabular-nums}
+#dalsi{max-width:320px;margin:16px auto;cursor:pointer;font-weight:600}
+footer{color:var(--muted);font-size:.85rem;padding-block:20px 40px}
+@media(max-width:640px){form{position:static}.filtry{grid-template-columns:1fr 1fr}.siroky{grid-column:1/-1}li{grid-template-columns:54px 1fr auto;gap:10px}li img{width:54px;height:54px}.cena b{font-size:1.15rem;padding:2px 7px}}
+</style>
+</head>
+<body>
+<header>
+<h1>Za pár kaček</h1>
+<p class="scan">Věci z Datartu do 200 Kč. Skenováno <b id="kdy">…</b> <span id="stari"></span></p>
+</header>
+<form id="f" onsubmit="return false">
+<div class="filtry">
+<label class="siroky">Hledat<input type="search" name="q" placeholder="třeba kabel usb-c" autocomplete="off"></label>
+<label>Dostupnost<select name="sklad">
+<option value="ted">Jde koupit hned</option>
+<option value="eshop">Skladem v e-shopu</option>
+<option value="prodejna">Skladem na prodejně</option>
+<option value="dodavatel">U dodavatele / na cestě</option>
+<option value="neni">Není skladem</option>
+<option value="">Všechno</option></select></label>
+<label>Seřadit<select name="razeni">
+<option value="levne">Od nejlevnějšího</option>
+<option value="drahe">Od nejdražšího</option>
+<option value="sleva">Podle slevy</option>
+<option value="nazev">Podle názvu</option></select></label>
+<label class="siroky">Kategorie<select name="kat"><option value="">Všechny kategorie</option></select></label>
+<label>Cena do (Kč)<input type="number" name="max" min="1" max="200" placeholder="200" inputmode="numeric"></label>
+<label>Stav<select name="stav">
+<option value="">Nové i bazar</option>
+<option value="nove">Jen nové</option>
+<option value="bazar">Jen bazar</option></select></label>
+</div>
+</form>
+<main>
+<p id="pocet" aria-live="polite"></p>
+<ul id="seznam"></ul>
+<button id="dalsi" type="button" hidden>Ukázat další</button>
+</main>
+<footer>Neoficiální přehled, s Datartem nemá nic společného. Ceny a sklad platí k času skenu, aktuální stav je vždy na webu obchodu.</footer>
+<script src="data.js"></script>
+<script>
+const $ = id => document.getElementById(id), f = $('f').elements, KUS = 100;
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const cz = new Intl.Collator('cs');
+let vyber = [], ukazano = 0;
+
+for (const p of ZBOZI) {
+  p.hledat = norm(p.n + ' ' + p.k.join(' '));
+  p.eshop = /^(Ihned|Poslední kus)/.test(p.s);
+  p.prodejna = p.v !== 'Není skladem';
+  p.bazar = p.u.startsWith('/bazar/');
+  p.sleva = p.p > p.c ? 1 - p.c / p.p : 0;
+}
+const sklady = {
+  '': () => true,
+  ted: p => p.eshop || p.prodejna,
+  eshop: p => p.eshop,
+  prodejna: p => p.prodejna,
+  dodavatel: p => !p.eshop && !p.prodejna && p.s !== 'Není skladem',
+  neni: p => !p.eshop && !p.prodejna && p.s === 'Není skladem',
+};
+const razeni = {
+  levne: (a, b) => a.c - b.c,
+  drahe: (a, b) => b.c - a.c,
+  sleva: (a, b) => b.sleva - a.sleva || a.c - b.c,
+  nazev: (a, b) => cz.compare(a.n, b.n),
+};
+
+const datum = new Date(SKENOVANO);
+$('kdy').textContent = datum.toLocaleString('cs-CZ', {dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Prague'});
+const dni = Math.floor((Date.now() - datum) / 864e5);
+if (dni > 0) $('stari').textContent = `(před ${dni} ${dni === 1 ? 'dnem' : 'dny'}, ceny už můžou být jiné)`;
+
+const kategorie = Map.groupBy ? Map.groupBy(ZBOZI, p => p.k[0]) : ZBOZI.reduce((m, p) => m.set(p.k[0], [...(m.get(p.k[0]) || []), p]), new Map());
+for (const [hlavni, veci] of [...kategorie].sort((a, b) => cz.compare(a[0], b[0]))) {
+  const g = document.createElement('optgroup');
+  g.label = hlavni || 'Ostatní';
+  g.append(new Option(`${g.label}: vše`, JSON.stringify([hlavni])));
+  for (const pod of [...new Set(veci.map(p => p.k[1]).filter(Boolean))].sort(cz.compare)) g.append(new Option(pod, JSON.stringify([hlavni, pod])));
+  f.kat.append(g);
+}
+
+function el(tag, text, trida) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (trida) e.className = trida;
+  return e;
+}
+function radek(p) {
+  const li = el('li'), img = el('img'), info = el('div'), a = el('a', p.n), cena = el('div', '', 'cena');
+  if (p.i) img.src = p.i;
+  img.alt = ''; img.loading = 'lazy';
+  a.href = 'https://www.datart.cz' + p.u; a.target = '_blank'; a.rel = 'noopener';
+  const sklad = el('small', p.s === 'Není skladem' && p.prodejna ? 'Jen na prodejně' : p.s, p.eshop || p.prodejna ? 'ok' : '');
+  if (p.prodejna && p.s !== 'Není skladem') sklad.textContent += ', i na prodejně';
+  info.append(a, sklad, el('small', p.k.at(-1)));
+  cena.append(el('b', p.c + ' Kč'));
+  if (p.sleva) cena.append(el('small', `místo ${p.p.toLocaleString('cs-CZ')} Kč`));
+  li.append(img, info, cena);
+  return li;
+}
+function dalsi() {
+  $('seznam').append(...vyber.slice(ukazano, ukazano += KUS).map(radek));
+  $('dalsi').hidden = ukazano >= vyber.length;
+}
+function filtruj() {
+  const slova = norm(f.q.value).split(/\s+/).filter(Boolean), max = +f.max.value || Infinity;
+  const kat = f.kat.value ? JSON.parse(f.kat.value) : [];
+  vyber = ZBOZI.filter(p => p.c <= max && sklady[f.sklad.value](p) && kat.every((k, i) => p.k[i] === k)
+    && (!f.stav.value || p.bazar === (f.stav.value === 'bazar')) && slova.every(s => p.hledat.includes(s)))
+    .sort(razeni[f.razeni.value]);
+  $('pocet').textContent = vyber.length ? `Nalezeno ${vyber.length.toLocaleString('cs-CZ')} z ${ZBOZI.length.toLocaleString('cs-CZ')} věcí` : 'Tomuhle nic neodpovídá. Zkus jiné slovo nebo dostupnost „Všechno“.';
+  $('seznam').replaceChildren();
+  ukazano = 0;
+  dalsi();
+}
+$('f').addEventListener('input', filtruj);
+$('dalsi').addEventListener('click', dalsi);
+filtruj();
+</script>
+</body>
+</html>
