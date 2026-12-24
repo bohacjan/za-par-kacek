@@ -123,6 +123,8 @@ def git(*args):
 def nahraj(kdy):
     git("add", "docs/data.js")
     git("commit", "-q", "-m", f"Sken {kdy:%d.%m.%Y %H:%M}", "--", "docs/data.js")
+    # Úpravy udělané přímo na webu GitHubu by jinak nahrání zablokovaly.
+    git("pull", "-q", "--rebase", "--autostash", "origin", "main")
     git("push", "-q", "origin", "HEAD")
 
 
